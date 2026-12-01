@@ -1,0 +1,40 @@
+# Crystal Explorer deployment.
+#
+#   1. Create a .env file next to this one (never commit it):
+#        CE_SECRET_KEY=<long random string>
+#        CE_ALLOWED_HOSTS=localhost,127.0.0.1,yourdomain.com
+#        CE_CSRF_TRUSTED_ORIGINS=https://yourdomain.com
+#   2. docker compose up -d --build
+#   3. Open http://localhost:8000
+#
+# Logs:   docker compose logs -f
+# Stop:   docker compose down          (data in the ce-data volume is kept)
+
+services:
+  web:
+    build: .
+    image: crystal-explorer:latest
+    container_name: crystal-explorer
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      CE_SECRET_KEY: ${CE_SECRET_KEY:?Set CE_SECRET_KEY in .env}
+      CE_ALLOWED_HOSTS: ${CE_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      CE_CSRF_TRUSTED_ORIGINS: ${CE_CSRF_TRUSTED_ORIGINS:-}
+      CE_DEBUG: ${CE_DEBUG:-false}
+      CE_HISTORY_MAX_RUNS: ${CE_HISTORY_MAX_RUNS:-1000}
+      CE_PDB_CACHE_MAX_ENTRIES: ${CE_PDB_CACHE_MAX_ENTRIES:-1000}
+    volumes:
+      - ce-data:/data   # SQLite DB, pipeline outputs, PDB cache
+
+    # Hardening
+    user: "1000:1000"              # same non-root user the Dockerfile creates
+    cap_drop:
+      - ALL                        # no Linux capabilities needed on port 8000
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s         # let gunicorn finish in-flight requests
+
+volumes:
+  ce-data:

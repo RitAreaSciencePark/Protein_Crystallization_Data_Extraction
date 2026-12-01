@@ -21,11 +21,23 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'q621%4!47ek&4a)wy6+vny_#cl(@cghb4!*qf4c)_35_9a=ja3'
+# Deployment settings come from environment variables (see the Dockerfile);
+# the defaults keep local development unchanged. The fallback key is public,
+# so any deployment must set CE_SECRET_KEY.
+SECRET_KEY = os.environ.get('CE_SECRET_KEY', 'q621%4!47ek&4a)wy6+vny_#cl(@cghb4!*qf4c)_35_9a=ja3')
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = os.environ.get('CE_DEBUG', 'false').lower() == 'true'
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
+ALLOWED_HOSTS = os.environ.get('CE_ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver').split(',')
+# Full origins, e.g. "https://crystal-explorer.example.org": needed for form
+# POSTs when the app is served behind an HTTPS ingress.
+CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get('CE_CSRF_TRUSTED_ORIGINS', '').split(',') if o]
+# Trust the ingress's X-Forwarded-Proto header when it terminates TLS.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# All runtime data (database, pipeline outputs, PDB cache) lives under
+# CE_DATA_DIR when set (/data in the container); locally it stays in BASE_DIR.
+DATA_DIR = Path(os.environ.get('CE_DATA_DIR', BASE_DIR))
 
 
 # Application definition
@@ -42,6 +54,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -84,7 +97,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': DATA_DIR / 'db.sqlite3',
     }
 }
 
@@ -124,6 +137,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+# Where collectstatic gathers files for WhiteNoise (done at image build).
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # --------------------------------------------------------------------------- #
 # Crystal Explorer settings
@@ -133,7 +148,11 @@ STATIC_URL = 'static/'
 # Point this at your actual output file.
 # Base directory where each protein's pipeline run gets its own subfolder
 # (Output.csv, Output_compounds.csv, plots, PDF table, Grouped_conditions.csv).
-PIPELINE_OUTPUT_DIR = str(BASE_DIR / "pipeline_outputs")
+PIPELINE_OUTPUT_DIR = str(DATA_DIR / "pipeline_outputs")
+# Search history keeps at most this many runs; after each completed search
+# the oldest runs beyond it are deleted together with their output folders.
+# (The PDB cache has its own limit, CE_PDB_CACHE_MAX_ENTRIES, default 1000.)
+HISTORY_MAX_RUNS = int(os.environ.get('CE_HISTORY_MAX_RUNS', '1000'))
 os.makedirs(PIPELINE_OUTPUT_DIR, exist_ok=True)
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

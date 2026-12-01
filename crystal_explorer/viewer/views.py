@@ -183,6 +183,27 @@ def _set_progress(run: "SearchRun", percent: int, label: str) -> None:
     SearchRun.objects.filter(id=run.id).update(progress_percent=percent, progress_label=label)
 
 
+def _prune_history(max_runs: int = None) -> int:
+    """Keep only the newest settings.HISTORY_MAX_RUNS searches: delete older
+    runs (across all visitors) together with their output folders. Runs
+    still in progress are never deleted. Returns the number removed."""
+    max_runs = settings.HISTORY_MAX_RUNS if max_runs is None else max_runs
+    if max_runs <= 0:
+        return 0
+    old_runs = (
+        SearchRun.objects.exclude(status=SearchRun.STATUS_RUNNING)
+        .order_by("-created_at")[max_runs:]
+    )
+    removed = 0
+    for old in list(old_runs):
+        if old.folder_name:
+            shutil.rmtree(os.path.join(settings.PIPELINE_OUTPUT_DIR, old.folder_name),
+                          ignore_errors=True)
+        old.delete()
+        removed += 1
+    return removed
+
+
 def _run_pipeline_in_background(run_id: int, output_dir: str, folder_name: str,
                                  normalized_sequence: str, sequence_type: str,
                                  identity: float, evalue: float, max_hits: int,
@@ -270,6 +291,11 @@ def _run_pipeline_in_background(run_id: int, output_dir: str, folder_name: str,
     run.finished_at = timezone.now()
     run.runtime_seconds = (run.finished_at - started_at).total_seconds()
     run.save()
+    try:
+        _prune_history()
+    except Exception:
+        # Cleanup must never turn a finished search into an error.
+        traceback.print_exc()
     close_old_connections()
 
 

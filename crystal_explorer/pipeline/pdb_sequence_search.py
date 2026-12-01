@@ -43,6 +43,7 @@ import gemmi
 import json
 import re
 import sys
+import threading
 import time
 import requests
 import pandas as pd
@@ -193,15 +194,68 @@ def parse_hit_ids(result_set: List[dict], max_hits: Optional[int] = None) -> Lis
 # --------------------------------------------------------------------------- #
 # 2. Fetch crystallization details
 # --------------------------------------------------------------------------- #
-CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".pdb_cache")
+# In the container the cache lives on the data volume (CE_DATA_DIR);
+# locally it stays next to this module.
+CACHE_DIR = (
+    os.path.join(os.environ["CE_DATA_DIR"], "pdb_cache")
+    if os.environ.get("CE_DATA_DIR")
+    else os.path.join(os.path.dirname(os.path.abspath(__file__)), ".pdb_cache")
+)
 os.makedirs(CACHE_DIR, exist_ok=True)
+
+# The cache keeps at most this many PDB entries (one mmCIF file each, plus
+# its small *_pubmed.json). After every search the least recently used
+# entries beyond the limit are deleted; they are simply downloaded again if
+# a later search needs them.
+PDB_CACHE_MAX_ENTRIES = int(os.environ.get("CE_PDB_CACHE_MAX_ENTRIES", "1000"))
+_prune_lock = threading.Lock()
+
+
+def prune_pdb_cache(max_entries: int = PDB_CACHE_MAX_ENTRIES) -> int:
+    """Delete the least recently used cached entries beyond max_entries.
+
+    "Recently used" is the mmCIF file's modification time, which
+    get_cached_mmcif() refreshes on every cache hit. Returns the number of
+    entries removed. Safe to call from several threads: only one prunes at a
+    time, and a file another run deletes in between is just skipped.
+    """
+    if max_entries <= 0 or not _prune_lock.acquire(blocking=False):
+        return 0
+    try:
+        entries = []
+        with os.scandir(CACHE_DIR) as it:
+            for entry in it:
+                if entry.name.endswith(".cif"):
+                    try:
+                        entries.append((entry.stat().st_mtime, entry.name[:-4]))
+                    except FileNotFoundError:
+                        pass
+        if len(entries) <= max_entries:
+            return 0
+        entries.sort(reverse=True)  # newest first
+        removed = 0
+        for _, pdb_id in entries[max_entries:]:
+            for suffix in (".cif", "_pubmed.json"):
+                try:
+                    os.remove(os.path.join(CACHE_DIR, pdb_id + suffix))
+                except FileNotFoundError:
+                    pass
+            removed += 1
+        return removed
+    finally:
+        _prune_lock.release()
+
 
 def get_cached_mmcif(pdb_id):
     """Retrieve mmCIF file with caching."""
     cache_file = os.path.join(CACHE_DIR, f"{pdb_id.lower()}.cif")
-    if os.path.exists(cache_file):
+    try:
         with open(cache_file, "r") as f:
-            return f.read()
+            content = f.read()
+        os.utime(cache_file)  # mark as recently used, so pruning keeps it
+        return content
+    except FileNotFoundError:
+        pass  # not cached (or just pruned): download it below
     try:
         url = f"https://files.rcsb.org/view/{pdb_id}.cif"
         response = requests.get(url, timeout=10)
@@ -770,6 +824,12 @@ def find_homologs_with_conditions(
             row = future.result()
             if row:
                 rows.append(row)
+
+    # This run's entries were just used, so they are the newest and are kept.
+    removed = prune_pdb_cache()
+    if verbose and removed:
+        print(f"Pruned {removed} least recently used entries from the PDB cache.",
+              file=sys.stderr)
 
     return rows
 
