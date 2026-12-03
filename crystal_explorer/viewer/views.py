@@ -334,11 +334,17 @@ def index(request):
             )
 
             existing_run = SearchRun.objects.filter(search_signature=signature).first()
-            if existing_run:
+            # Reuse completed runs, and send people to one still running.
+            # A failed run (an error, or interrupted by a restart) is run
+            # again in place: same history row and output folder.
+            if existing_run and existing_run.status != SearchRun.STATUS_FAILED:
                 return redirect(reverse("viewer:results", args=[existing_run.folder_name]))
 
             sequence_signature = _build_sequence_signature(protein_name, normalized_sequence, sequence_type)
-            reusable_run = SearchRun.objects.filter(sequence_signature=sequence_signature).first()
+            if existing_run:
+                reusable_run = existing_run
+            else:
+                reusable_run = SearchRun.objects.filter(sequence_signature=sequence_signature).first()
 
             if reusable_run:
                 run = reusable_run

@@ -38,4 +38,4 @@ EXPOSE 8000
 
 # One worker: searches run as background threads inside the web process, so
 # a single process keeps them together; threads serve concurrent requests.
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 1 --threads 8 --timeout 300 --access-logfile -"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py mark_interrupted_runs && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 1 --threads 8 --timeout 300 --access-logfile -"]
