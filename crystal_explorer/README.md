@@ -166,4 +166,4 @@ flowchart TB
 - Empty state with a link back to Explorer when no searches exist yet.
 
 ### Organization
- AREA Science Park 
+ AREA Science Park Container image: `ghcr.io/ritareasciencepark/crystal-explorer`
