@@ -1,0 +1,12 @@
+# Persistent disk for /data: SQLite database, search outputs, PDB cache.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: crystal-explorer-data
+  namespace: crystal-explorer
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+  # No storageClassName: Orfeo asked us to use the cluster's default class.

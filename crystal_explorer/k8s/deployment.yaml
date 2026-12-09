@@ -1,0 +1,79 @@
+# Crystal Explorer web app.
+#
+# The secret key is created on the cluster, never stored in Git:
+#   kubectl -n crystal-explorer create secret generic crystal-explorer-secret \
+#     --from-literal=CE_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crystal-explorer
+  namespace: crystal-explorer
+spec:
+  replicas: 1                 # must stay 1: SQLite + in-process background search threads
+  strategy:
+    type: Recreate            # old pod stops before the new one starts (RWO volume)
+  selector:
+    matchLabels:
+      app: crystal-explorer
+  template:
+    metadata:
+      labels:
+        app: crystal-explorer
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000         # lets the non-root app write to /data
+      containers:
+        - name: web
+          image: ghcr.io/ritareasciencepark/crystal-explorer:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          env:
+            - name: CE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: crystal-explorer-secret
+                  key: CE_SECRET_KEY
+            - name: CE_ALLOWED_HOSTS
+              value: "crystal-explorer.areasciencepark.it"
+            - name: CE_CSRF_TRUSTED_ORIGINS
+              value: "https://crystal-explorer.areasciencepark.it"
+            - name: CE_DEBUG
+              value: "false"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          # TCP probes: an HTTP probe would send the pod IP as Host, which
+          # Django rejects because it is not in CE_ALLOWED_HOSTS.
+          startupProbe:          # gives migrations up to 5 minutes at startup
+            tcpSocket:
+              port: 8000
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: 8000
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8000
+            periodSeconds: 20
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: crystal-explorer-data

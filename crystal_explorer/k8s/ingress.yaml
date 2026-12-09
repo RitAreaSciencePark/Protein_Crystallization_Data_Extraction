@@ -1,0 +1,25 @@
+# Public: ingressClassName haproxy-4. VPN-only: haproxy-8.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: crystal-explorer
+  namespace: crystal-explorer
+  annotations:
+    cert-manager.io/cluster-issuer: harica-areasciencepark
+spec:
+  ingressClassName: haproxy-4
+  tls:
+    - hosts:
+        - crystal-explorer.areasciencepark.it
+      secretName: crystal-explorer-tls   # created automatically by cert-manager
+  rules:
+    - host: crystal-explorer.areasciencepark.it
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: crystal-explorer
+                port:
+                  number: 80
