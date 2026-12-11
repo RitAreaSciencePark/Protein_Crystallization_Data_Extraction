@@ -37,7 +37,7 @@ from pipeline.metadata_generator import generate_metadata_for_outputs
 # Real project metadata (kept in sync with CITATION.cff / pcde_metadata.yaml)
 # for the Organization page -- not invented copy.
 LAB_ORGANIZATION = {
-    "name": "RitAreaSciencePark",
+    "name": "Area Science Park",
     "type": "Research Organization",
     "country": "Italy",
     "github_url": "https://github.com/RitAreaSciencePark",

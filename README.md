@@ -459,15 +459,18 @@ This project is released under the MIT licence included in the [`LICENSE`](LICEN
 
 ## Citation
 
-If you use this tool in your research, please cite the associated thesis and the Protein Data Bank:
-> R. N. NANA<sup>1</sup>, Valerio PIOMPONI<sup>1</sup> and Adrea DALLE VEDOVE<sup>2</sup> (2026) "Data Extraction Tool for Protein
+If you use this tool in your research, please cite the software:
+
+> Nana Njantang, R., Dalle Vedove, A., & Piomponi, V. (2026). *Protein Crystallization Data Extraction Tool* [Software]. Zenodo. https://doi.org/10.5281/zenodo.20613857
+
+This concept DOI always resolves to the latest release; version 1.0.1 has its own DOI, [10.5281/zenodo.20613858](https://doi.org/10.5281/zenodo.20613858). Citation metadata is also available in [`CITATION.cff`](CITATION.cff).
+
+Please also cite the associated thesis and the Protein Data Bank:
+> R. N. NANA<sup>1</sup>, Adrea DALLE VEDOVE<sup>2</sup> and Valerio PIOMPONI<sup>1</sup> (2026) "Data Extraction Tool for Protein
 Crystallization Conditions".
 
 > M. L. Lynch, M. F. Dudek, and S. E. Bowman (2020) A searchable database of crystallization cocktails in the pdb: analyzing the chemical condition
 space. *Patterns 1* no. **4**,  
-
-
-
 
 
 
